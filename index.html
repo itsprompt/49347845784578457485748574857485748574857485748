@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PLUGcode</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong>PLUGcode</strong>
+
+      <div class="controls">
+        <button id="connect">Connect</button>
+        <button id="run">Run</button>
+        <button id="stop">Stop</button>
+      </div>
+    </header>
+
+    <div class="tab">main.py</div>
+
+    <div id="editor"></div>
+
+    <section class="console">
+      <div class="console-title">OUTPUT</div>
+      <pre id="output"></pre>
+    </section>
+
+    <footer>
+      <span id="status">Disconnected</span>
+      <span>PLUG83242 | UTF-8</span>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+    <script src="plug.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
