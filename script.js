@@ -294,39 +294,127 @@ def validate_script(source):
     })
 
 
-# Local PLUG compatibility module.
-# This does not implement physical robot hardware.
+# PLUG device runtime
+
+import time
+import math
 
 plug_module = types.ModuleType("plug")
 
+device_ports = {}
+
+def validate_port(port):
+    if type(port) is not int:
+        raise TypeError("Port must be an integer.")
+
+    if port < 1:
+        raise ValueError("Invalid port number.")
+
+def register_device(port, device_type):
+    validate_port(port)
+
+    if port in device_ports:
+        device = device_ports[port]
+
+        if device["type"] != device_type:
+            raise RuntimeError(
+                f"Port {port} is already assigned to "
+                f"{device['type']}."
+            )
+
+        return device
+
+    device = {
+        "type": device_type,
+        "speed": 0,
+        "running": False,
+        "enabled": False,
+    }
+
+    device_ports[port] = device
+
+    return device
+
+
 def script_details(**kwargs):
-    return None
+    plug_module.metadata = kwargs
+
 
 def serial(message):
-    print(message)
+    print(message, flush=True)
 
-def unavailable_hardware(name):
-    def unavailable(*args, **kwargs):
-        raise RuntimeError(
-            f"{name} requires a physical PLUG device. "
-            "Hardware communication is not configured."
-        )
-    return unavailable
+
+def wait(seconds):
+    if type(seconds) not in (int, float):
+        raise TypeError("Duration must be a number.")
+
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("Invalid duration.")
+
+    time.sleep(seconds)
+
+
+class Motor:
+    def __init__(self, port):
+        self.port = port
+        self._state = register_device(port, "Motor")
+
+    @property
+    def speed(self):
+        return self._state["speed"]
+
+    @property
+    def running(self):
+        return self._state["running"]
+
+    def spin(self, speed):
+        if type(speed) not in (int, float):
+            raise TypeError("Motor speed must be a number.")
+
+        if not math.isfinite(speed) or not -100 <= speed <= 100:
+            raise ValueError(
+                "Motor speed must be between -100 and 100."
+            )
+
+        self._state["speed"] = speed
+        self._state["running"] = speed != 0
+
+    def stop(self):
+        self._state["speed"] = 0
+        self._state["running"] = False
+
+
+class LED:
+    def __init__(self, port):
+        self.port = port
+        self._state = register_device(port, "LED")
+
+    @property
+    def enabled(self):
+        return self._state["enabled"]
+
+    def on(self):
+        self._state["enabled"] = True
+
+    def off(self):
+        self._state["enabled"] = False
+
 
 plug_module.scriptDetails = script_details
 plug_module.Serial = serial
-plug_module.Motor = unavailable_hardware("Motor")
-plug_module.LED = unavailable_hardware("LED")
+plug_module.Motor = Motor
+plug_module.LED = LED
+plug_module.wait = wait
 
 plug_module.__all__ = [
     "scriptDetails",
     "Serial",
     "Motor",
     "LED",
+    "wait",
 ]
 
 sys.modules["plug"] = plug_module
-
 
 def execute_script(source):
     namespace = {
