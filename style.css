@@ -90,3 +90,142 @@ footer {
   padding: 5px 12px;
   font-size: 12px;
 }
+/* =========================================
+   PLUG TERMINAL
+========================================= */
+
+#output {
+  background: #101015;
+  color: #d4d4df;
+
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+
+  line-height: 1.75;
+  letter-spacing: 0;
+
+  padding: 12px 16px;
+  overflow: auto;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  scrollbar-width: thin;
+  scrollbar-color: #353541 transparent;
+}
+
+.terminal-line {
+  display: grid;
+
+  grid-template-columns:
+    72px
+    64px
+    104px
+    minmax(0, 1fr);
+
+  align-items: baseline;
+  column-gap: 8px;
+
+  min-height: 21px;
+}
+
+.terminal-time {
+  color: #656576;
+  user-select: none;
+}
+
+.terminal-level {
+  color: #82aaff;
+  font-weight: 600;
+}
+
+.terminal-source {
+  color: #9696ab;
+}
+
+.terminal-message {
+  color: #d4d4df;
+  white-space: pre-wrap;
+}
+
+/* Severity colors */
+
+.terminal-info .terminal-level {
+  color: #82aaff;
+}
+
+.terminal-success .terminal-level {
+  color: #50fa7b;
+}
+
+.terminal-warn .terminal-level,
+.terminal-warn .terminal-message {
+  color: #ffb86c;
+}
+
+.terminal-error .terminal-level,
+.terminal-error .terminal-message {
+  color: #ff5555;
+}
+
+.terminal-stdout {
+  color: #e4e4ed;
+  white-space: pre-wrap;
+  min-height: 21px;
+}
+
+.terminal-stdout.terminal-error {
+  color: #ff7777;
+}
+
+.terminal-divider {
+  height: 1px;
+  background: #292932;
+  margin: 10px 0;
+}
+
+/* Terminal scrollbar */
+
+#output::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+#output::-webkit-scrollbar-thumb {
+  background: #353541;
+}
+
+#output::-webkit-scrollbar-thumb:hover {
+  background: #494959;
+}
+
+#output::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Status indicator */
+
+#status[data-state="ready"] {
+  color: #50fa7b;
+}
+
+#status[data-state="busy"] {
+  color: #ffb86c;
+}
+
+#status[data-state="error"] {
+  color: #ff5555;
+}
+
+#status[data-state="idle"] {
+  color: #9696ab;
+}
+
+#run:disabled,
+#stop:disabled,
+#connect:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
