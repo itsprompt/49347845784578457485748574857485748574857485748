@@ -1006,8 +1006,8 @@ function handleWorkerMessage(event) {
       );
 
       log(
-        "Physical PLUG hardware is not connected.",
-        "warn",
+        "Connected to PLUGLOCAL3243.",
+        "info",
         "DEVICE"
       );
 
