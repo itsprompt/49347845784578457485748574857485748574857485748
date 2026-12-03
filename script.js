@@ -5,6 +5,17 @@ const output = document.getElementById("output");
 const status = document.getElementById("status");
 const connectButton = document.getElementById("connect");
 
+const metadataFields = [
+  "scriptTitle",
+  "scriptAuthor",
+  "scriptVersion",
+  "scriptDescription",
+  "scriptOrganization",
+  "scriptLicense",
+  "scriptCategory",
+  "scriptFirmware",
+];
+
 function log(message) {
   output.textContent += message + "\n";
   output.scrollTop = output.scrollHeight;
@@ -14,6 +25,132 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// ========================================
+// METADATA VALIDATION
+// ========================================
+
+function checkMetadata(code) {
+  const metadata = Object.create(null);
+  const errors = [];
+
+  const blockPattern =
+    /^[ \t]*plug\.scriptDetails\s*\(((?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|[^"'()#])*)\)/gm;
+
+  const blocks = [...code.matchAll(blockPattern)];
+
+  if (blocks.length === 0) {
+    return {
+      valid: false,
+      metadata,
+      errors: [
+        "Missing or invalid plug.scriptDetails().",
+      ],
+    };
+  }
+
+  if (blocks.length > 1) {
+    return {
+      valid: false,
+      metadata,
+      errors: [
+        "Multiple scriptDetails() blocks detected.",
+      ],
+    };
+  }
+
+  const content = blocks[0][1];
+
+  const fieldPattern =
+    /\s*(?:#[^\n]*(?:\n|$)\s*)*(\w+)\s*=\s*(?:"((?:\\.|[^"\\\r\n])*)"|'((?:\\.|[^'\\\r\n])*)')\s*(?:,|$)/y;
+
+  let position = 0;
+
+  while (position < content.length) {
+    const remaining = content.slice(position);
+
+    if (/^(?:\s|#[^\n]*(?:\n|$))*$/.test(remaining)) {
+      break;
+    }
+
+    fieldPattern.lastIndex = position;
+
+    const match = fieldPattern.exec(content);
+
+    if (!match) {
+      errors.push(
+        "Invalid metadata syntax near: " +
+          remaining.trim().split("\n")[0]
+      );
+      break;
+    }
+
+    const key = match[1];
+    const value = match[2] ?? match[3];
+
+    if (!metadataFields.includes(key)) {
+      errors.push(`Unknown metadata field: ${key}`);
+    } else if (Object.hasOwn(metadata, key)) {
+      errors.push(`Duplicate metadata field: ${key}`);
+    } else {
+      metadata[key] = value;
+    }
+
+    position = fieldPattern.lastIndex;
+  }
+
+  for (const field of metadataFields) {
+    if (!metadata[field]?.trim()) {
+      errors.push(`Missing or empty metadata: ${field}`);
+    }
+  }
+
+  const versionPattern = /^\d+\.\d+\.\d+$/;
+
+  if (
+    metadata.scriptVersion &&
+    !versionPattern.test(metadata.scriptVersion)
+  ) {
+    errors.push(
+      "Invalid scriptVersion. Expected X.Y.Z."
+    );
+  }
+
+  if (
+    metadata.scriptFirmware &&
+    !versionPattern.test(metadata.scriptFirmware)
+  ) {
+    errors.push(
+      "Invalid scriptFirmware. Expected X.Y.Z."
+    );
+  }
+
+  return {
+    valid: errors.length === 0,
+    metadata,
+    errors,
+  };
+}
+
+function displayMetadata(metadata) {
+  log("----------------------------------------");
+  log("SCRIPT INFORMATION");
+  log("----------------------------------------");
+  log(`Title:        ${metadata.scriptTitle}`);
+  log(`Author:       ${metadata.scriptAuthor}`);
+  log(`Version:      ${metadata.scriptVersion}`);
+  log(`Description:  ${metadata.scriptDescription}`);
+  log(`Organization: ${metadata.scriptOrganization}`);
+  log(`License:      ${metadata.scriptLicense}`);
+  log(`Category:     ${metadata.scriptCategory}`);
+  log(`Firmware:     ${metadata.scriptFirmware}`);
+  log("----------------------------------------");
+  log("");
+}
+
+// ========================================
+// MONACO CONFIGURATION
+// ========================================
+
 require.config({
   paths: {
     vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs",
@@ -21,6 +158,10 @@ require.config({
 });
 
 require(["vs/editor/editor.main"], function () {
+  // ========================================
+  // SYNTAX HIGHLIGHTING
+  // ========================================
+
   monaco.languages.setMonarchTokensProvider("python", {
     defaultToken: "variable",
     tokenPostfix: ".python",
@@ -92,11 +233,20 @@ require(["vs/editor/editor.main"], function () {
       root: [
         [/#.*$/, "comment"],
 
-        [/\b(from|import)(\s+)([a-zA-Z_]\w*)/, ["keyword", "white", "module"]],
+        [
+          /\b(from|import)(\s+)([a-zA-Z_]\w*)/,
+          ["keyword", "white", "module"],
+        ],
 
-        [/\b(def)(\s+)([a-zA-Z_]\w*)/, ["keyword", "white", "function"]],
+        [
+          /\b(def)(\s+)([a-zA-Z_]\w*)/,
+          ["keyword", "white", "function"],
+        ],
 
-        [/\b(class)(\s+)([a-zA-Z_]\w*)/, ["keyword", "white", "type"]],
+        [
+          /\b(class)(\s+)([a-zA-Z_]\w*)/,
+          ["keyword", "white", "type"],
+        ],
 
         [/@[a-zA-Z_]\w*/, "decorator"],
 
@@ -109,9 +259,15 @@ require(["vs/editor/editor.main"], function () {
         [/[rRuUbBfF]{0,2}'/, "string", "@singleString"],
 
         [/\b0[xX][0-9a-fA-F_]+\b/, "number"],
+
         [/\b0[bB][01_]+\b/, "number"],
+
         [/\b0[oO][0-7_]+\b/, "number"],
-        [/\b\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[jJ]?/, "number"],
+
+        [
+          /\b\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[jJ]?/,
+          "number",
+        ],
 
         [
           /\b[A-Z][a-zA-Z0-9_]*\b/,
@@ -123,7 +279,10 @@ require(["vs/editor/editor.main"], function () {
           },
         ],
 
-        [/([.])([a-zA-Z_]\w*)(?=\s*\()/, ["delimiter.dot", "method"]],
+        [
+          /([.])([a-zA-Z_]\w*)(?=\s*\()/,
+          ["delimiter.dot", "method"],
+        ],
 
         [
           /[a-zA-Z_]\w*(?=\s*\()/,
@@ -183,6 +342,11 @@ require(["vs/editor/editor.main"], function () {
       ],
     },
   });
+
+  // ========================================
+  // PLUG COLORFUL THEME
+  // ========================================
+
   monaco.editor.defineTheme("plug-colorful", {
     base: "vs-dark",
     inherit: true,
@@ -246,9 +410,15 @@ require(["vs/editor/editor.main"], function () {
       "editorBracketHighlight.foreground6": "#BD93F9",
     },
   });
-  editor = monaco.editor.create(document.getElementById("editor"), {
-    value: `
-from plug import *
+
+  // ========================================
+  // EDITOR INITIALIZATION
+  // ========================================
+
+  editor = monaco.editor.create(
+    document.getElementById("editor"),
+    {
+      value: `from plug import *
 
 import plug
 
@@ -263,29 +433,35 @@ plug.scriptDetails(
     scriptFirmware = "1.0.0",
 )
 `,
-    language: "python",
-    theme: "plug-colorful",
-    automaticLayout: true,
-    fontSize: 14,
-    fontFamily: "Cascadia Code, Consolas, monospace",
-    cursorSmoothCaretAnimation: "on",
-    scrollBeyondLastLine: false,
-    wordWrap: "off",
-    folding: true,
-    foldingStrategy: "indentation",
-    showFoldingControls: "always",
-    foldingHighlight: true,
-    quickSuggestions: true,
-    minimap: {
-      enabled: false,
-    },
-    contributions: {
-      quickCommand: false,
-    },
-  });
+      language: "python",
+      theme: "plug-colorful",
+      automaticLayout: true,
+
+      fontSize: 14,
+      fontFamily: "Cascadia Code, Consolas, monospace",
+
+      cursorSmoothCaretAnimation: "on",
+      scrollBeyondLastLine: false,
+      wordWrap: "off",
+
+      folding: true,
+      foldingStrategy: "indentation",
+      showFoldingControls: "always",
+      foldingHighlight: true,
+
+      quickSuggestions: true,
+
+      minimap: {
+        enabled: false,
+      },
+    }
+  );
 
   editor.addCommand(monaco.KeyCode.F1, () => {});
-  editor.addCommand(monaco.KeyCode.F1, () => {});
+
+  // ========================================
+  // AUTOCOMPLETE
+  // ========================================
 
   monaco.languages.registerCompletionItemProvider("python", {
     triggerCharacters: ["."],
@@ -303,10 +479,16 @@ plug.scriptDetails(
       return {
         suggestions: PLUG.commands.map((command) => ({
           label: command.label,
-          kind: monaco.languages.CompletionItemKind[command.type],
+
+          kind:
+            monaco.languages.CompletionItemKind[command.type],
+
           insertText: command.insertText,
+
           insertTextRules:
-            monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+            monaco.languages.CompletionItemInsertTextRule
+              .InsertAsSnippet,
+
           detail: command.detail,
           documentation: command.documentation,
           range,
@@ -315,6 +497,10 @@ plug.scriptDetails(
     },
   });
 });
+
+// ========================================
+// DEVICE CONNECTION
+// ========================================
 
 connectButton.addEventListener("click", () => {
   PLUG.connected = !PLUG.connected;
@@ -335,65 +521,131 @@ connectButton.addEventListener("click", () => {
     log("Device disconnected.");
   }
 });
-document.getElementById("run").addEventListener("click", async () => {
-  if (!editor) {
-    log("Editor is loading.");
-    return;
-  }
 
-  if (!PLUG.connected) {
-    log("Error: No PLUGLOCAL connected.");
-    return;
-  }
+// ========================================
+// PROGRAM EXECUTION
+// ========================================
 
-  if (PLUG.running) {
-    log("A program is already running.");
-    return;
-  }
+document
+  .getElementById("run")
+  .addEventListener("click", async () => {
+    if (!editor) {
+      log("Editor is loading.");
+      return;
+    }
 
-  const currentExecution = ++executionId;
-  const code = editor.getValue();
+    if (!PLUG.connected) {
+      log("Error: No PLUGLOCAL connected.");
+      return;
+    }
 
-  PLUG.running = true;
-  output.textContent = "";
+    if (PLUG.running) {
+      log("A program is already running.");
+      return;
+    }
 
-  status.textContent = "Uploading...";
-  log("Uploading main.py...");
+    const currentExecution = ++executionId;
+    const code = editor.getValue();
 
-  await delay(700);
+    output.textContent = "";
 
-  if (currentExecution !== executionId) return;
+    // Check script metadata before uploading.
 
-  log("............Upload Success");
+    status.textContent = "Checking metadata...";
 
-  status.textContent = "Running";
-  log("Starting program...");
+    log("Checking script metadata...");
 
-  const pattern = /^\s*print\(\s*(["'])(.*?)\1\s*\)\s*$/gm;
+    const result = checkMetadata(code);
 
-  for (const match of code.matchAll(pattern)) {
-    log(match[2]);
-  }
+    if (!result.valid) {
+      log("");
+      log("Metadata validation failed.");
+      log("");
 
-  await delay(1000);
+      for (const error of result.errors) {
+        log(`[ERROR] ${error}`);
+      }
 
-  if (currentExecution !== executionId) return;
+      log("");
+      log("Upload cancelled.");
+      log("Correct the metadata and try again.");
 
-  log("Program completed.");
+      status.textContent = "Metadata Error";
 
-  PLUG.running = false;
-  status.textContent = "PLUG44323LOCAL Connected";
-});
+      return;
+    }
 
-document.getElementById("stop").addEventListener("click", () => {
-  if (!PLUG.running) return;
+    log("Metadata validation successful.");
+    log("");
 
-  executionId++;
-  PLUG.running = false;
+    displayMetadata(result.metadata);
 
-  log("Program stopped.");
+    PLUG.running = true;
 
-  status.textContent = PLUG.connected
-    ? "Connected to PLUG44323LOCAL"
-    : "Disconnected";
-});
+    try {
+      // Upload program.
+
+      status.textContent = "Uploading...";
+
+      log("Uploading main.py...");
+
+      await delay(700);
+
+      if (currentExecution !== executionId) return;
+
+      log("............Upload Success");
+
+      // Start program.
+
+      status.textContent = "Running";
+
+      log("Starting program...");
+      log("");
+
+      const pattern =
+        /^\s*print\(\s*(["'])(.*?)\1\s*\)\s*$/gm;
+
+      for (const match of code.matchAll(pattern)) {
+        if (currentExecution !== executionId) return;
+
+        log(match[2]);
+      }
+
+      await delay(1000);
+
+      if (currentExecution !== executionId) return;
+
+      log("");
+      log("Program completed.");
+
+      status.textContent = "PLUG44323LOCAL Connected";
+    } catch (error) {
+      if (currentExecution !== executionId) return;
+
+      log(`[ERROR] ${error.message}`);
+      status.textContent = "Execution Error";
+    } finally {
+      if (currentExecution === executionId) {
+        PLUG.running = false;
+      }
+    }
+  });
+
+// ========================================
+// STOP PROGRAM
+// ========================================
+
+document
+  .getElementById("stop")
+  .addEventListener("click", () => {
+    if (!PLUG.running) return;
+
+    executionId++;
+    PLUG.running = false;
+
+    log("Program stopped.");
+
+    status.textContent = PLUG.connected
+      ? "Connected to PLUG44323LOCAL"
+      : "Disconnected";
+  });
