@@ -44,22 +44,6 @@ Students can connect programming blocks to create robotics programs without need
 
 Both programming environments are designed around the same robotics concepts, helping students transition from visual programming to text-based programming.
 
-## Programming Without Simulation
-
-PLUGcode intentionally does not include:
-
-- A virtual robot playground
-- A graphical robot movement window
-- A 3D robotics simulator
-- Sprites or animated characters
-- Game development tools
-- Virtual reality environments
-
-Instead, PLUGcode focuses on the programming itself.
-
-Students interact with device ports, motor speeds, LED states, timing, and program output through a software-based robotics runtime.
-
-This allows students to concentrate on understanding how robotics programs work rather than managing a virtual environment.
 
 ## Designed for Learning at Home
 
