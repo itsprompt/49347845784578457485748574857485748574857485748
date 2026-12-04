@@ -871,4 +871,95 @@
   document.getElementById("run").addEventListener("click", showOutput);
 
   hideOutput();
+
+  const fileInput = document.getElementById("projectFileInput");
+
+  fileInput.accept = ".plugblocks";
+
+  function saveBlocksProject() {
+    try {
+      const project = {
+        format: "PLUGcode Blocks",
+        version: 1,
+        workspace: Blockly.serialization.workspaces.save(workspace),
+      };
+
+      const blob = new Blob([JSON.stringify(project, null, 2)], {
+        type: "application/json",
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "main.plugblocks";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error("Save failed:", error);
+      alert("Unable to save project: " + error.message);
+    }
+  }
+
+  document.getElementById("saveProject").addEventListener("click", (event) => {
+    event.preventDefault();
+    saveBlocksProject();
+  });
+
+  document.getElementById("openProject").addEventListener("click", (event) => {
+    event.preventDefault();
+    fileInput.click();
+  });
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    const backup = Blockly.serialization.workspaces.save(workspace);
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".plugblocks")) {
+        throw new Error("Invalid PLUG Blocks project.");
+      }
+
+      const project = JSON.parse(await file.text());
+
+      if (
+        project.format !== "PLUGcode Blocks" ||
+        project.version !== 1 ||
+        !project.workspace ||
+        typeof project.workspace !== "object"
+      ) {
+        throw new Error("Unsupported or corrupted project file.");
+      }
+
+      try {
+        workspace.clear();
+
+        Blockly.serialization.workspaces.load(project.workspace, workspace);
+      } catch (error) {
+        workspace.clear();
+
+        Blockly.serialization.workspaces.load(backup, workspace);
+
+        throw error;
+      }
+    } catch (error) {
+      alert("Unable to open project: " + error.message);
+    } finally {
+      fileInput.value = "";
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      saveBlocksProject();
+    }
+  });
 })();

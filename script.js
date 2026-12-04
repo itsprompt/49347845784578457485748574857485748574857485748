@@ -1368,3 +1368,60 @@ if (!isBlocksMode) {
     }
   });
 }
+if (!isBlocksMode) {
+  const fileInput = document.getElementById("projectFileInput");
+
+  fileInput.accept = ".plugpy";
+
+  function savePythonProject() {
+    if (!editor) return;
+
+    const blob = new Blob([editor.getValue()], {
+      type: "text/plain;charset=utf-8",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "main.plugpy";
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  document.getElementById("saveProject").addEventListener("click", (event) => {
+    event.preventDefault();
+    savePythonProject();
+  });
+
+  document.getElementById("openProject").addEventListener("click", (event) => {
+    event.preventDefault();
+    fileInput.click();
+  });
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+
+    if (!file || !editor) return;
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".plugpy")) {
+        throw new Error("Invalid PLUG Python project.");
+      }
+
+      editor.setValue(await file.text());
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      fileInput.value = "";
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      savePythonProject();
+    }
+  });
+}

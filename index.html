@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PLUGcode Editor</title>
-    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -26,6 +26,11 @@
         <div class="menu-dropdown" id="fileMenu" hidden>
           <a href="index.html">New Python</a>
           <a href="blocks.html">New Blocks</a>
+          <hr />
+          <a href="#" id="openProject">Open Project...</a>
+          <a href="#" id="saveProject">Save Project</a>
+
+          <input type="file" id="projectFileInput" hidden />
         </div>
       </div>
     </nav>
