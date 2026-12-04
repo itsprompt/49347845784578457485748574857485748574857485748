@@ -3,6 +3,7 @@ let worker = null;
 let executionId = 0;
 let connecting = false;
 let executionStarted = 0;
+const isBlocksMode = Boolean(document.getElementById("blocklyEditor"));
 
 const output = document.getElementById("output");
 const status = document.getElementById("status");
@@ -31,10 +32,9 @@ function log(message, level = "info", source = "PLUG") {
 
   const timestamp = document.createElement("span");
   timestamp.className = "terminal-time";
-  timestamp.textContent = new Date().toLocaleTimeString(
-    "en-GB",
-    { hour12: false }
-  );
+  timestamp.textContent = new Date().toLocaleTimeString("en-GB", {
+    hour12: false,
+  });
 
   const badge = document.createElement("span");
   badge.className = "terminal-level";
@@ -84,8 +84,7 @@ function setStatus(message, state = "idle") {
 
 function updateControls() {
   connectButton.disabled = connecting;
-  runButton.disabled =
-    !PLUG.connected || PLUG.running || connecting;
+  runButton.disabled = !PLUG.connected || PLUG.running || connecting;
 
   stopButton.disabled = !PLUG.running;
 }
@@ -575,32 +574,22 @@ self.onmessage = async function(event) {
 // ==================================================
 
 function clearDiagnostics() {
-  if (!editor) return;
+  if (isBlocksMode || !editor) return;
 
-  monaco.editor.setModelMarkers(
-    editor.getModel(),
-    "plug-validator",
-    []
-  );
+  monaco.editor.setModelMarkers(editor.getModel(), "plug-validator", []);
 }
 
 function showDiagnostics(errors) {
-  if (!editor) return;
+  if (isBlocksMode || !editor) return;
 
   const model = editor.getModel();
 
   const markers = errors.map((error) => {
-    const line = Math.max(
-      1,
-      Math.min(error.line || 1, model.getLineCount())
-    );
+    const line = Math.max(1, Math.min(error.line || 1, model.getLineCount()));
 
     const maxColumn = model.getLineMaxColumn(line);
 
-    const column = Math.max(
-      1,
-      Math.min(error.column || 1, maxColumn)
-    );
+    const column = Math.max(1, Math.min(error.column || 1, maxColumn));
 
     return {
       severity: monaco.MarkerSeverity.Error,
@@ -613,11 +602,7 @@ function showDiagnostics(errors) {
     };
   });
 
-  monaco.editor.setModelMarkers(
-    model,
-    "plug-validator",
-    markers
-  );
+  monaco.editor.setModelMarkers(model, "plug-validator", markers);
 }
 
 // ==================================================
@@ -651,219 +636,248 @@ function displayMetadata(metadata) {
 // ==================================================
 // MONACO CONFIGURATION
 // ==================================================
-
-require.config({
-  paths: {
-    vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs",
-  },
-});
-
-require(["vs/editor/editor.main"], function () {
-  monaco.languages.setMonarchTokensProvider("python", {
-    defaultToken: "variable",
-    tokenPostfix: ".python",
-
-    keywords: [
-      "from", "import", "as", "def", "class",
-      "return", "if", "elif", "else", "for",
-      "while", "in", "is", "not", "and", "or",
-      "break", "continue", "pass", "try",
-      "except", "finally", "raise", "with",
-      "lambda", "yield", "global", "nonlocal",
-      "assert", "del", "async", "await",
-    ],
-
-    constants: ["True", "False", "None"],
-
-    builtins: [
-      "print", "input", "range", "len", "int",
-      "float", "str", "bool", "list", "dict",
-      "tuple", "set", "sum", "min", "max",
-      "abs", "round", "enumerate", "zip",
-      "type", "open", "super", "isinstance",
-    ],
-
-    tokenizer: {
-      root: [
-        [/#.*$/, "comment"],
-
-        [
-          /\b(from|import)(\s+)([a-zA-Z_]\w*)/,
-          ["keyword", "white", "module"],
-        ],
-
-        [
-          /\b(def)(\s+)([a-zA-Z_]\w*)/,
-          ["keyword", "white", "function"],
-        ],
-
-        [
-          /\b(class)(\s+)([a-zA-Z_]\w*)/,
-          ["keyword", "white", "type"],
-        ],
-
-        [/@[a-zA-Z_]\w*/, "decorator"],
-
-        [/[rRuUbBfF]{0,2}"""/, "string", "@tripleDouble"],
-        [/[rRuUbBfF]{0,2}'''/, "string", "@tripleSingle"],
-
-        [/[rRuUbBfF]{0,2}"/, "string", "@doubleString"],
-        [/[rRuUbBfF]{0,2}'/, "string", "@singleString"],
-
-        [/\b0[xX][0-9a-fA-F_]+\b/, "number"],
-        [/\b0[bB][01_]+\b/, "number"],
-        [/\b0[oO][0-7_]+\b/, "number"],
-
-        [
-          /\b\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[jJ]?/,
-          "number",
-        ],
-
-        [
-          /\b[A-Z][a-zA-Z0-9_]*\b/,
-          {
-            cases: {
-              "@constants": "constant",
-              "@default": "type",
-            },
-          },
-        ],
-
-        [
-          /([.])([a-zA-Z_]\w*)(?=\s*\()/,
-          ["delimiter.dot", "method"],
-        ],
-
-        [
-          /[a-zA-Z_]\w*(?=\s*\()/,
-          {
-            cases: {
-              "@keywords": "keyword",
-              "@builtins": "builtin",
-              "@default": "function",
-            },
-          },
-        ],
-
-        [/\bself\b|\bcls\b/, "self"],
-
-        [
-          /[a-zA-Z_]\w*/,
-          {
-            cases: {
-              "@keywords": "keyword",
-              "@constants": "constant",
-              "@builtins": "builtin",
-              "@default": "variable",
-            },
-          },
-        ],
-
-        [/[()]/, "delimiter.parenthesis"],
-        [/[\[\]]/, "delimiter.square"],
-        [/[{}]/, "delimiter.curly"],
-        [/[,:;]/, "delimiter"],
-        [/\./, "delimiter.dot"],
-        [/[+\-*\/%=!<>|&^~]+/, "operator"],
-        [/\s+/, "white"],
-      ],
-
-      doubleString: [
-        [/\\./, "string.escape"],
-        [/"/, "string", "@pop"],
-        [/[^\\"]+/, "string"],
-      ],
-
-      singleString: [
-        [/\\./, "string.escape"],
-        [/'/, "string", "@pop"],
-        [/[^\\']+/, "string"],
-      ],
-
-      tripleDouble: [
-        [/"""/, "string", "@pop"],
-        [/./, "string"],
-      ],
-
-      tripleSingle: [
-        [/'''/, "string", "@pop"],
-        [/./, "string"],
-      ],
+if (!isBlocksMode) {
+  require.config({
+    paths: {
+      vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs",
     },
   });
 
-  monaco.editor.defineTheme("plug-colorful", {
-    base: "vs-dark",
-    inherit: true,
+  require(["vs/editor/editor.main"], function () {
+    monaco.languages.setMonarchTokensProvider("python", {
+      defaultToken: "variable",
+      tokenPostfix: ".python",
 
-    rules: [
-      { token: "keyword", foreground: "FF79C6" },
-      { token: "variable", foreground: "82AAFF" },
-      { token: "module", foreground: "FFB86C" },
-      { token: "type", foreground: "8BE9FD" },
-      { token: "function", foreground: "50FA7B" },
-      { token: "method", foreground: "50FA7B" },
-      { token: "builtin", foreground: "56D6C9" },
-      { token: "constant", foreground: "FF9AC1" },
-      { token: "number", foreground: "BD93F9" },
-      { token: "string", foreground: "F1FA8C" },
-      { token: "string.escape", foreground: "FF5555" },
-      { token: "operator", foreground: "FF79C6" },
-      { token: "decorator", foreground: "FFB86C" },
-      { token: "self", foreground: "FF9E64" },
-      { token: "delimiter", foreground: "FFB86C" },
-      { token: "delimiter.dot", foreground: "FF5555" },
-      { token: "delimiter.parenthesis", foreground: "FFD866" },
-      { token: "delimiter.square", foreground: "82AAFF" },
-      { token: "delimiter.curly", foreground: "C792EA" },
+      keywords: [
+        "from",
+        "import",
+        "as",
+        "def",
+        "class",
+        "return",
+        "if",
+        "elif",
+        "else",
+        "for",
+        "while",
+        "in",
+        "is",
+        "not",
+        "and",
+        "or",
+        "break",
+        "continue",
+        "pass",
+        "try",
+        "except",
+        "finally",
+        "raise",
+        "with",
+        "lambda",
+        "yield",
+        "global",
+        "nonlocal",
+        "assert",
+        "del",
+        "async",
+        "await",
+      ],
 
-      {
-        token: "comment",
-        foreground: "78869B",
-        fontStyle: "italic",
+      constants: ["True", "False", "None"],
+
+      builtins: [
+        "print",
+        "input",
+        "range",
+        "len",
+        "int",
+        "float",
+        "str",
+        "bool",
+        "list",
+        "dict",
+        "tuple",
+        "set",
+        "sum",
+        "min",
+        "max",
+        "abs",
+        "round",
+        "enumerate",
+        "zip",
+        "type",
+        "open",
+        "super",
+        "isinstance",
+      ],
+
+      tokenizer: {
+        root: [
+          [/#.*$/, "comment"],
+
+          [
+            /\b(from|import)(\s+)([a-zA-Z_]\w*)/,
+            ["keyword", "white", "module"],
+          ],
+
+          [/\b(def)(\s+)([a-zA-Z_]\w*)/, ["keyword", "white", "function"]],
+
+          [/\b(class)(\s+)([a-zA-Z_]\w*)/, ["keyword", "white", "type"]],
+
+          [/@[a-zA-Z_]\w*/, "decorator"],
+
+          [/[rRuUbBfF]{0,2}"""/, "string", "@tripleDouble"],
+          [/[rRuUbBfF]{0,2}'''/, "string", "@tripleSingle"],
+
+          [/[rRuUbBfF]{0,2}"/, "string", "@doubleString"],
+          [/[rRuUbBfF]{0,2}'/, "string", "@singleString"],
+
+          [/\b0[xX][0-9a-fA-F_]+\b/, "number"],
+          [/\b0[bB][01_]+\b/, "number"],
+          [/\b0[oO][0-7_]+\b/, "number"],
+
+          [/\b\d[\d_]*(?:\.[\d_]+)?(?:[eE][+-]?\d+)?[jJ]?/, "number"],
+
+          [
+            /\b[A-Z][a-zA-Z0-9_]*\b/,
+            {
+              cases: {
+                "@constants": "constant",
+                "@default": "type",
+              },
+            },
+          ],
+
+          [/([.])([a-zA-Z_]\w*)(?=\s*\()/, ["delimiter.dot", "method"]],
+
+          [
+            /[a-zA-Z_]\w*(?=\s*\()/,
+            {
+              cases: {
+                "@keywords": "keyword",
+                "@builtins": "builtin",
+                "@default": "function",
+              },
+            },
+          ],
+
+          [/\bself\b|\bcls\b/, "self"],
+
+          [
+            /[a-zA-Z_]\w*/,
+            {
+              cases: {
+                "@keywords": "keyword",
+                "@constants": "constant",
+                "@builtins": "builtin",
+                "@default": "variable",
+              },
+            },
+          ],
+
+          [/[()]/, "delimiter.parenthesis"],
+          [/[\[\]]/, "delimiter.square"],
+          [/[{}]/, "delimiter.curly"],
+          [/[,:;]/, "delimiter"],
+          [/\./, "delimiter.dot"],
+          [/[+\-*\/%=!<>|&^~]+/, "operator"],
+          [/\s+/, "white"],
+        ],
+
+        doubleString: [
+          [/\\./, "string.escape"],
+          [/"/, "string", "@pop"],
+          [/[^\\"]+/, "string"],
+        ],
+
+        singleString: [
+          [/\\./, "string.escape"],
+          [/'/, "string", "@pop"],
+          [/[^\\']+/, "string"],
+        ],
+
+        tripleDouble: [
+          [/"""/, "string", "@pop"],
+          [/./, "string"],
+        ],
+
+        tripleSingle: [
+          [/'''/, "string", "@pop"],
+          [/./, "string"],
+        ],
       },
-    ],
+    });
 
-    colors: {
-      "editor.background": "#15151B",
-      "editor.foreground": "#82AAFF",
-      "editorCursor.foreground": "#FFB86C",
+    monaco.editor.defineTheme("plug-colorful", {
+      base: "vs-dark",
+      inherit: true,
 
-      "editorLineNumber.foreground": "#555568",
-      "editorLineNumber.activeForeground": "#FFB86C",
+      rules: [
+        { token: "keyword", foreground: "FF79C6" },
+        { token: "variable", foreground: "82AAFF" },
+        { token: "module", foreground: "FFB86C" },
+        { token: "type", foreground: "8BE9FD" },
+        { token: "function", foreground: "50FA7B" },
+        { token: "method", foreground: "50FA7B" },
+        { token: "builtin", foreground: "56D6C9" },
+        { token: "constant", foreground: "FF9AC1" },
+        { token: "number", foreground: "BD93F9" },
+        { token: "string", foreground: "F1FA8C" },
+        { token: "string.escape", foreground: "FF5555" },
+        { token: "operator", foreground: "FF79C6" },
+        { token: "decorator", foreground: "FFB86C" },
+        { token: "self", foreground: "FF9E64" },
+        { token: "delimiter", foreground: "FFB86C" },
+        { token: "delimiter.dot", foreground: "FF5555" },
+        { token: "delimiter.parenthesis", foreground: "FFD866" },
+        { token: "delimiter.square", foreground: "82AAFF" },
+        { token: "delimiter.curly", foreground: "C792EA" },
 
-      "editor.lineHighlightBackground": "#20202A",
-      "editor.selectionBackground": "#454568",
-      "editor.inactiveSelectionBackground": "#303045",
+        {
+          token: "comment",
+          foreground: "78869B",
+          fontStyle: "italic",
+        },
+      ],
 
-      "editorIndentGuide.background1": "#292936",
-      "editorIndentGuide.activeBackground1": "#77778A",
+      colors: {
+        "editor.background": "#15151B",
+        "editor.foreground": "#82AAFF",
+        "editorCursor.foreground": "#FFB86C",
 
-      "editorBracketMatch.background": "#34344A",
-      "editorBracketMatch.border": "#FFB86C",
+        "editorLineNumber.foreground": "#555568",
+        "editorLineNumber.activeForeground": "#FFB86C",
 
-      "editorSuggestWidget.background": "#202027",
-      "editorSuggestWidget.border": "#383845",
-      "editorSuggestWidget.foreground": "#E5E5EB",
-      "editorSuggestWidget.selectedBackground": "#35354A",
-      "editorSuggestWidget.highlightForeground": "#FFB86C",
+        "editor.lineHighlightBackground": "#20202A",
+        "editor.selectionBackground": "#454568",
+        "editor.inactiveSelectionBackground": "#303045",
 
-      "editorBracketHighlight.foreground1": "#FFD866",
-      "editorBracketHighlight.foreground2": "#82AAFF",
-      "editorBracketHighlight.foreground3": "#FF79C6",
-      "editorBracketHighlight.foreground4": "#50FA7B",
-      "editorBracketHighlight.foreground5": "#FFB86C",
-      "editorBracketHighlight.foreground6": "#BD93F9",
+        "editorIndentGuide.background1": "#292936",
+        "editorIndentGuide.activeBackground1": "#77778A",
 
-      "editorError.foreground": "#FF5555",
-      "editorWarning.foreground": "#FFB86C",
-      "editorOverviewRuler.errorForeground": "#FF5555",
-    },
-  });
+        "editorBracketMatch.background": "#34344A",
+        "editorBracketMatch.border": "#FFB86C",
 
-  editor = monaco.editor.create(
-    document.getElementById("editor"),
-    {
+        "editorSuggestWidget.background": "#202027",
+        "editorSuggestWidget.border": "#383845",
+        "editorSuggestWidget.foreground": "#E5E5EB",
+        "editorSuggestWidget.selectedBackground": "#35354A",
+        "editorSuggestWidget.highlightForeground": "#FFB86C",
+
+        "editorBracketHighlight.foreground1": "#FFD866",
+        "editorBracketHighlight.foreground2": "#82AAFF",
+        "editorBracketHighlight.foreground3": "#FF79C6",
+        "editorBracketHighlight.foreground4": "#50FA7B",
+        "editorBracketHighlight.foreground5": "#FFB86C",
+        "editorBracketHighlight.foreground6": "#BD93F9",
+
+        "editorError.foreground": "#FF5555",
+        "editorWarning.foreground": "#FFB86C",
+        "editorOverviewRuler.errorForeground": "#FF5555",
+      },
+    });
+
+    editor = monaco.editor.create(document.getElementById("editor"), {
       value: `from plug import *
 import plug
 
@@ -901,20 +915,17 @@ plug.scriptDetails(
       minimap: {
         enabled: false,
       },
-    }
-  );
+    });
 
-  editor.addCommand(monaco.KeyCode.F1, () => {});
+    editor.addCommand(monaco.KeyCode.F1, () => {});
 
-  editor.onDidChangeModelContent(() => {
-    clearDiagnostics();
-  });
+    editor.onDidChangeModelContent(() => {
+      clearDiagnostics();
+    });
 
-  // Metadata autocomplete.
+    // Metadata autocomplete.
 
-  monaco.languages.registerCompletionItemProvider(
-    "python",
-    {
+    monaco.languages.registerCompletionItemProvider("python", {
       triggerCharacters: ["."],
 
       provideCompletionItems(model, position) {
@@ -931,16 +942,13 @@ plug.scriptDetails(
           label: command.label,
 
           kind:
-            monaco.languages.CompletionItemKind[
-              command.type
-            ] ??
+            monaco.languages.CompletionItemKind[command.type] ??
             monaco.languages.CompletionItemKind.Function,
 
           insertText: command.insertText,
 
           insertTextRules:
-            monaco.languages.CompletionItemInsertTextRule
-              .InsertAsSnippet,
+            monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
 
           detail: command.detail,
           documentation: command.documentation,
@@ -953,8 +961,7 @@ plug.scriptDetails(
           insertText: field + ' = "${1:value}"',
 
           insertTextRules:
-            monaco.languages.CompletionItemInsertTextRule
-              .InsertAsSnippet,
+            monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
 
           detail: "PLUG script metadata",
           range,
@@ -964,10 +971,9 @@ plug.scriptDetails(
           suggestions: [...commands, ...metadata],
         };
       },
-    }
-  );
-});
-
+    });
+  });
+}
 // ==================================================
 // RUNTIME CONNECTION
 // ==================================================
@@ -1029,11 +1035,7 @@ function connectRuntime() {
     worker.onmessage = handleWorkerMessage;
 
     worker.onerror = function (event) {
-      log(
-        event.message || "Python worker failed.",
-        "error",
-        "RUNTIME"
-      );
+      log(event.message || "Python worker failed.", "error", "RUNTIME");
 
       disconnectRuntime();
       setStatus("Runtime unavailable", "error");
@@ -1042,7 +1044,6 @@ function connectRuntime() {
     worker.postMessage({
       type: "initialize",
     });
-
   } catch (error) {
     log(error.message, "error", "RUNTIME");
     disconnectRuntime();
@@ -1057,10 +1058,7 @@ function connectRuntime() {
 function handleWorkerMessage(event) {
   const data = event.data;
 
-  if (
-    data.id != null &&
-    data.id !== executionId
-  ) {
+  if (data.id != null && data.id !== executionId) {
     return;
   }
 
@@ -1069,35 +1067,17 @@ function handleWorkerMessage(event) {
       connecting = false;
       PLUG.connected = true;
 
-      const elapsed = (
-        performance.now() - connectionStarted
-      ).toFixed(0);
+      const elapsed = (performance.now() - connectionStarted).toFixed(0);
 
       connectButton.textContent = "Disconnect";
 
-      log(
-        `Python ${data.version} initialized.`,
-        "success",
-        "RUNTIME"
-      );
+      log(`Python ${data.version} initialized.`, "success", "RUNTIME");
 
-      log(
-        `Runtime ready in ${elapsed} ms.`,
-        "success",
-        "RUNTIME"
-      );
+      log(`Runtime ready in ${elapsed} ms.`, "success", "RUNTIME");
 
-      log(
-        "Execution target: Local WebAssembly",
-        "info",
-        "SYSTEM"
-      );
+      log("Execution target: Local WebAssembly", "info", "SYSTEM");
 
-      log(
-        "Connected to PLUGLOCAL3243.",
-        "info",
-        "DEVICE"
-      );
+      log("Connected to PLUGLOCAL3243.", "info", "DEVICE");
 
       setStatus("Local runtime ready", "ready");
       updateControls();
@@ -1107,22 +1087,21 @@ function handleWorkerMessage(event) {
     case "validation": {
       const result = data.result;
 
-      const elapsed = (
-        performance.now() - validationStarted
-      ).toFixed(2);
+      const elapsed = (performance.now() - validationStarted).toFixed(2);
 
       if (!result.valid) {
         for (const error of result.errors) {
           log(
             `main.py:${error.line}:${error.column} ${error.message}`,
             "error",
-            "VALIDATOR"
+            "VALIDATOR",
           );
         }
 
         if (
-          editor.getModel().getVersionId() ===
-          activeModelVersion
+          !isBlocksMode &&
+          editor &&
+          editor.getModel().getVersionId() === activeModelVersion
         ) {
           showDiagnostics(result.errors);
         }
@@ -1132,50 +1111,28 @@ function handleWorkerMessage(event) {
         log(
           `Validation failed: ${result.errors.length} error(s).`,
           "error",
-          "BUILD"
+          "BUILD",
         );
 
-        log(
-          `Build terminated after ${elapsed} ms.`,
-          "error",
-          "BUILD"
-        );
+        log(`Build terminated after ${elapsed} ms.`, "error", "BUILD");
 
         finishExecution("Validation failed", "error");
         return;
       }
 
-      log(
-        "Python compilation passed.",
-        "success",
-        "COMPILER"
-      );
+      log("Python compilation passed.", "success", "COMPILER");
 
       log(
         `${metadataFields.length}/${metadataFields.length} metadata fields validated.`,
         "success",
-        "VALIDATOR"
+        "VALIDATOR",
       );
 
-      log(
-        `Validation completed in ${elapsed} ms.`,
-        "success",
-        "BUILD"
-      );
+      log(`Validation completed in ${elapsed} ms.`, "success", "BUILD");
 
       displayMetadata(result.metadata);
 
-      log(
-        "Device firmware compatibility not verified.",
-        "warn",
-        "DEVICE"
-      );
-
-      log(
-        "Executing main.py",
-        "info",
-        "RUNTIME"
-      );
+      log("Executing main.py", "info", "RUNTIME");
 
       terminalDivider();
 
@@ -1201,58 +1158,37 @@ function handleWorkerMessage(event) {
       break;
 
     case "completed": {
-      const elapsed = (
-        performance.now() - executionStarted
-      ).toFixed(2);
+      const elapsed = (performance.now() - executionStarted).toFixed(2);
 
       terminalDivider();
 
       if (data.result.success) {
-        log(
-          "Process exited with code 0.",
-          "success",
-          "PROCESS"
-        );
+        log("Process exited with code 0.", "success", "PROCESS");
 
-        log(
-          `Execution time: ${elapsed} ms.`,
-          "info",
-          "PROCESS"
-        );
+        log(`Execution time: ${elapsed} ms.`, "info", "PROCESS");
 
         finishExecution("Local runtime ready");
       } else {
-        terminalWrite(
-          data.result.traceback,
-          true
-        );
+        terminalWrite(data.result.traceback, true);
 
-        log(
-          `${data.result.type}: ${data.result.message}`,
-          "error",
-          "RUNTIME"
-        );
+        log(`${data.result.type}: ${data.result.message}`, "error", "RUNTIME");
 
         log(
           `Process exited with code ${data.result.exitCode}.`,
           "error",
-          "PROCESS"
+          "PROCESS",
         );
 
-        log(
-          `Execution time: ${elapsed} ms.`,
-          "info",
-          "PROCESS"
-        );
+        log(`Execution time: ${elapsed} ms.`, "info", "PROCESS");
 
         if (
-          editor.getModel().getVersionId() ===
-          activeModelVersion
+          !isBlocksMode &&
+          editor &&
+          editor.getModel().getVersionId() === activeModelVersion
         ) {
           showDiagnostics([
             {
-              message:
-                `${data.result.type}: ${data.result.message}`,
+              message: `${data.result.type}: ${data.result.message}`,
               line: data.result.line,
               column: 1,
             },
@@ -1290,11 +1226,7 @@ connectButton.addEventListener("click", () => {
   if (PLUG.connected) {
     disconnectRuntime();
 
-    log(
-      "Local runtime disconnected.",
-      "info",
-      "RUNTIME"
-    );
+    log("Local runtime disconnected.", "info", "RUNTIME");
 
     return;
   }
@@ -1305,69 +1237,70 @@ connectButton.addEventListener("click", () => {
 // ==================================================
 // RUN BUTTON
 // ==================================================
-
 runButton.addEventListener("click", () => {
-  if (!editor) {
-    log("Editor is not ready.", "error", "EDITOR");
-    return;
-  }
-
   if (!PLUG.connected || !worker) {
-    log(
-      "Connect the Python runtime first.",
-      "error",
-      "RUNTIME"
-    );
+    log("Connect the runtime first.", "error", "RUNTIME");
     return;
   }
 
   if (PLUG.running) return;
 
-  executionId++;
-  PLUG.running = true;
-
-  activeCode = editor.getValue();
-
-  activeModelVersion =
-    editor.getModel().getVersionId();
-
   clearTerminal();
   clearDiagnostics();
+
+  try {
+    if (isBlocksMode) {
+      if (!window.PLUGBlocks) {
+        throw new Error("Block editor failed to initialize.");
+      }
+
+      activeCode = window.PLUGBlocks.getCode();
+      activeModelVersion = null;
+    } else {
+      if (!editor) {
+        throw new Error("Python editor is not ready.");
+      }
+
+      activeCode = editor.getValue();
+      activeModelVersion = editor.getModel().getVersionId();
+    }
+  } catch (error) {
+    log(error.message, "error", "EDITOR");
+    setStatus("Code generation failed", "error");
+    return;
+  }
+
+  executionId++;
+  PLUG.running = true;
 
   updateControls();
   setStatus("Validating main.py", "busy");
 
-  const bytes = new TextEncoder().encode(
-    activeCode
-  ).length;
+  const bytes = new TextEncoder().encode(activeCode).length;
+  const lines = activeCode.split("\n").length;
 
-  const lines = editor.getModel().getLineCount();
+  log("Build started.", "info", "BUILD");
 
-  log(
-    "Build started.",
-    "info",
-    "BUILD"
-  );
+  if (isBlocksMode) {
+    log("Blockly source converted to Python.", "success", "GENERATOR");
+  }
 
-  log(
-    `Source: main.py (${lines} lines, ${bytes} bytes)`,
-    "info",
-    "BUILD"
-  );
+  log(`Source: main.py (${lines} lines, ${bytes} bytes)`, "info", "BUILD");
 
-  log(
-    "Compiling Python source and inspecting AST.",
-    "info",
-    "COMPILER"
-  );
+  log("Compiling Python source and inspecting AST.", "info", "COMPILER");
 
   validationStarted = performance.now();
 
-  worker.postMessage({
-    type: "validate",
-    id: executionId,
-    code: activeCode,
-  });
+  try {
+    worker.postMessage({
+      type: "validate",
+      id: executionId,
+      code: activeCode,
+    });
+  } catch (error) {
+    log(error.message, "error", "RUNTIME");
+    finishExecution("Build failed", "error");
+  }
 });
 
 // ==================================================
@@ -1381,23 +1314,11 @@ stopButton.addEventListener("click", () => {
 
   terminalDivider();
 
-  log(
-    "Execution terminated by user.",
-    "warn",
-    "PROCESS"
-  );
+  log("Execution terminated by user.", "warn", "PROCESS");
 
-  log(
-    "Python worker terminated.",
-    "info",
-    "RUNTIME"
-  );
+  log("Python worker terminated.", "info", "RUNTIME");
 
-  log(
-    "Reconnect the runtime before running again.",
-    "info",
-    "RUNTIME"
-  );
+  log("Reconnect the runtime before running again.", "info", "RUNTIME");
 
   setStatus("Execution stopped", "idle");
 });
@@ -1414,8 +1335,36 @@ updateControls();
 
 log("PLUG IDE initialized.", "info", "SYSTEM");
 
-log(
-  "Waiting for runtime connection.",
-  "info",
-  "SYSTEM"
-);
+log("Waiting for runtime connection.", "info", "SYSTEM");
+// ==================================================
+// MENU BAR
+// ==================================================
+if (!isBlocksMode) {
+  const fileMenuButton = document.getElementById("fileMenuButton");
+  const fileMenu = document.getElementById("fileMenu");
+
+  function closeFileMenu() {
+    fileMenu.hidden = true;
+    fileMenuButton.setAttribute("aria-expanded", "false");
+  }
+
+  fileMenuButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+
+    fileMenu.hidden = !fileMenu.hidden;
+
+    fileMenuButton.setAttribute("aria-expanded", String(!fileMenu.hidden));
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!fileMenu.contains(event.target)) {
+      closeFileMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeFileMenu();
+    }
+  });
+}
