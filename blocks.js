@@ -646,6 +646,7 @@
   const workspace = Blockly.inject("blocklyEditor", {
     toolbox,
     theme: plugTheme,
+    media: "https://cdn.jsdelivr.net/npm/blockly@11.2.2/media/",
 
     renderer: "zelos",
 
