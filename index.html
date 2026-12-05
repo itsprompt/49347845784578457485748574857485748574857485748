@@ -37,7 +37,11 @@
 
     <div class="tab">main.py</div>
 
-    <div id="editor"></div>
+    <div class="workspace">
+      <div id="editor"></div>
+
+      <iframe id="simuFrame" src="simu.html" title="PLUGcode Simu"> </iframe>
+    </div>
 
     <section class="console">
       <div class="console-title">OUTPUT</div>
@@ -51,6 +55,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
     <script src="plug.js"></script>
+    <script src="audio.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

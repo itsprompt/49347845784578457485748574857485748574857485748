@@ -56,7 +56,11 @@
 
     <!-- BLOCKLY WORKSPACE -->
 
-    <div id="blocklyEditor"></div>
+    <div class="workspace">
+      <div id="blocklyEditor"></div>
+
+      <iframe id="simuFrame" src="simu.html" title="PLUGcode Simu"> </iframe>
+    </div>
 
     <!-- FLOATING OUTPUT WINDOW -->
 
@@ -105,6 +109,7 @@
     <!-- BLOCK EDITOR CONTROLLER -->
 
     <script src="plug.js"></script>
+    <script src="audio.js"></script>
     <script src="blocks.js"></script>
     <script src="script.js"></script>
   </body>

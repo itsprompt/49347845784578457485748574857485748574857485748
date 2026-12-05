@@ -10,6 +10,19 @@ const status = document.getElementById("status");
 const connectButton = document.getElementById("connect");
 const runButton = document.getElementById("run");
 const stopButton = document.getElementById("stop");
+function playAudio(method, ...args) {
+  try {
+    const result = window.PLUGAudio?.[method]?.(...args);
+
+    if (result && typeof result.catch === "function") {
+      result.catch((error) => {
+        console.warn("PLUGAudio:", error);
+      });
+    }
+  } catch (error) {
+    console.warn("PLUGAudio:", error);
+  }
+}
 
 const metadataFields = [
   "scriptTitle",
@@ -100,6 +113,13 @@ import re
 import sys
 import types
 import traceback
+from js import emitSimuEvent
+
+def emit_simu(event, **data):
+    emitSimuEvent(json.dumps({
+        "event": event,
+        **data
+    }))
 
 REQUIRED_FIELDS = (
     "scriptTitle",
@@ -341,6 +361,7 @@ def script_details(**kwargs):
 
 def serial(message):
     print(message, flush=True)
+    emit_simu("serial", message=str(message))
 
 
 def wait(seconds):
@@ -351,7 +372,6 @@ def wait(seconds):
         raise ValueError("Invalid duration.")
 
     time.sleep(seconds)
-
 
 class Motor:
     def __init__(self, port):
@@ -378,10 +398,21 @@ class Motor:
         self._state["speed"] = speed
         self._state["running"] = speed != 0
 
+        emit_simu(
+            "motor",
+            port=self.port,
+            speed=speed
+        )
+
     def stop(self):
         self._state["speed"] = 0
         self._state["running"] = False
 
+        emit_simu(
+            "motor",
+            port=self.port,
+            speed=0
+        )
 
 class LED:
     def __init__(self, port):
@@ -395,8 +426,20 @@ class LED:
     def on(self):
         self._state["enabled"] = True
 
+        emit_simu(
+            "led",
+            port=self.port,
+            enabled=True
+        )
+
     def off(self):
         self._state["enabled"] = False
+
+        emit_simu(
+            "led",
+            port=self.port,
+            enabled=False
+        )
 
 
 plug_module.scriptDetails = script_details
@@ -416,6 +459,8 @@ plug_module.__all__ = [
 sys.modules["plug"] = plug_module
 
 def execute_script(source):
+    device_ports.clear()
+    emit_simu("reset")
     namespace = {
         "__name__": "__main__",
         "__file__": "main.py",
@@ -461,6 +506,14 @@ def execute_script(source):
 const workerSource = `
 let python = null;
 let activeExecution = null;
+
+self.emitSimuEvent = function(payload) {
+    self.postMessage({
+        type: "simu",
+        id: activeExecution,
+        payload: JSON.parse(payload)
+    });
+};
 
 async function initialize() {
   importScripts(
@@ -568,6 +621,58 @@ self.onmessage = async function(event) {
   }
 };
 `;
+
+function sendToSimu(payload) {
+  switch (payload.event) {
+    case "motor":
+      playAudio("motor", payload.port, payload.speed);
+      break;
+
+    case "led":
+      playAudio(payload.enabled ? "ledOn" : "ledOff");
+      break;
+
+    case "stop":
+      playAudio("stopAllMotors");
+      break;
+
+    case "reset":
+      playAudio("stopSpeaking");
+      playAudio("reset");
+      break;
+
+    case "serial":
+      playAudio("speak", payload.message);
+      break;
+  }
+
+  const frame = document.getElementById("simuFrame");
+
+  if (frame?.contentWindow) {
+    frame.contentWindow.postMessage(
+      {
+        ...payload,
+        type: "plug-simu",
+      },
+      window.location.origin,
+    );
+  }
+}
+
+window.addEventListener("message", (event) => {
+  const frame = document.getElementById("simuFrame");
+
+  if (event.origin !== window.location.origin) return;
+  if (event.source !== frame?.contentWindow) return;
+
+  if (event.data?.type === "plug-simu-reset-request") {
+    if (PLUG.running) {
+      stopButton.click();
+    }
+
+    sendToSimu({ event: "reset" });
+  }
+});
 
 // ==================================================
 // EDITOR DIAGNOSTICS
@@ -985,8 +1090,13 @@ let connectionStarted = 0;
 
 function finishExecution(message, state = "ready") {
   PLUG.running = false;
+
   setStatus(message, state);
   updateControls();
+
+  sendToSimu({ event: "stop" });
+
+  playAudio(state === "error" ? "error" : "success");
 }
 
 function disconnectRuntime() {
@@ -1005,6 +1115,10 @@ function disconnectRuntime() {
 
   setStatus("Disconnected", "idle");
   updateControls();
+
+  playAudio("stopSpeaking");
+  playAudio("reset");
+  sendToSimu({ event: "stop" });
 }
 
 function connectRuntime() {
@@ -1066,6 +1180,7 @@ function handleWorkerMessage(event) {
     case "ready": {
       connecting = false;
       PLUG.connected = true;
+      playAudio("connect");
 
       const elapsed = (performance.now() - connectionStarted).toFixed(0);
 
@@ -1213,17 +1328,24 @@ function handleWorkerMessage(event) {
 
       break;
     }
+    case "simu": {
+      sendToSimu(data.payload);
+      break;
+    }
   }
 }
 
 // ==================================================
 // CONNECT BUTTON
 // ==================================================
-
 connectButton.addEventListener("click", () => {
   if (connecting) return;
 
+  playAudio("init");
+
   if (PLUG.connected) {
+    playAudio("disconnect");
+
     disconnectRuntime();
 
     log("Local runtime disconnected.", "info", "RUNTIME");
@@ -1272,6 +1394,7 @@ runButton.addEventListener("click", () => {
 
   executionId++;
   PLUG.running = true;
+  playAudio("run");
 
   updateControls();
   setStatus("Validating main.py", "busy");
@@ -1315,12 +1438,12 @@ stopButton.addEventListener("click", () => {
   terminalDivider();
 
   log("Execution terminated by user.", "warn", "PROCESS");
-
   log("Python worker terminated.", "info", "RUNTIME");
-
   log("Reconnect the runtime before running again.", "info", "RUNTIME");
 
   setStatus("Execution stopped", "idle");
+
+  playAudio("stop");
 });
 
 // ==================================================

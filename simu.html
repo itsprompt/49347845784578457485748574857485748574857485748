@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PLUGcode Simu</title>
+    <link rel="stylesheet" href="simu.css" />
+  </head>
+
+  <body>
+    <header>
+      <strong>PLUGcode Simu</strong>
+      <button id="reset">Reset</button>
+    </header>
+
+    <svg id="world" viewBox="0 0 600 450" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="leftMotorClip">
+          <rect x="64" y="-30" width="24" height="60" rx="6" />
+        </clipPath>
+
+        <clipPath id="rightMotorClip">
+          <rect x="-88" y="-30" width="24" height="60" rx="6" />
+        </clipPath>
+      </defs>
+
+      <!-- Background -->
+      <image
+        href="assets/bg.png"
+        x="0"
+        y="0"
+        width="600"
+        height="450"
+        preserveAspectRatio="xMidYMid slice"
+      />
+
+      <!-- Robot -->
+      <g id="robot" transform="translate(300 225)">
+        <!-- Left motor -->
+        <g id="leftMotor">
+          <rect x="64" y="-30" width="24" height="60" rx="6" fill="#222222" />
+
+          <g clip-path="url(#leftMotorClip)">
+            <g id="leftMotorTreads" stroke="#555555" stroke-width="4">
+              <path d="M64 -42 H88" />
+              <path d="M64 -30 H88" />
+              <path d="M64 -18 H88" />
+              <path d="M64 -6 H88" />
+              <path d="M64 6 H88" />
+              <path d="M64 18 H88" />
+              <path d="M64 30 H88" />
+              <path d="M64 42 H88" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Right motor -->
+        <g id="rightMotor">
+          <rect x="-88" y="-30" width="24" height="60" rx="6" fill="#222222" />
+
+          <g clip-path="url(#rightMotorClip)">
+            <g id="rightMotorTreads" stroke="#555555" stroke-width="4">
+              <path d="M-88 -42 H-64" />
+              <path d="M-88 -30 H-64" />
+              <path d="M-88 -18 H-64" />
+              <path d="M-88 -6 H-64" />
+              <path d="M-88 6 H-64" />
+              <path d="M-88 18 H-64" />
+              <path d="M-88 30 H-64" />
+              <path d="M-88 42 H-64" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Robot with LED off -->
+        <image
+          id="robotLEDOff"
+          href="assets/robot-led-off.png"
+          x="-75"
+          y="-75"
+          width="150"
+          height="150"
+          preserveAspectRatio="xMidYMid meet"
+        />
+
+        <!-- Robot with LED on -->
+        <image
+          id="robotLEDOn"
+          href="assets/robot-led-on.png"
+          x="-75"
+          y="-75"
+          width="150"
+          height="150"
+          preserveAspectRatio="xMidYMid meet"
+          visibility="hidden"
+        />
+      </g>
+    </svg>
+
+    <footer>
+      <span id="simuStatus">Ready</span>
+      <span id="coordinates"></span>
+    </footer>
+
+    <script src="simu.js"></script>
+  </body>
+</html>
