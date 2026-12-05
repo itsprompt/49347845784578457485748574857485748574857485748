@@ -1021,7 +1021,9 @@ plug.scriptDetails(
         enabled: false,
       },
     });
-
+    editor.updateOptions({
+      contextmenu: false,
+    });
     editor.addCommand(monaco.KeyCode.F1, () => {});
 
     editor.onDidChangeModelContent(() => {
